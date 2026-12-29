@@ -1,0 +1,197 @@
+/home/runner/work/photo-to-talk/photo-to-talk/app/build.gradle.kts:16: Warning: Not targeting the latest versions of Android; compatibility modes apply. Consider testing and updating this version. Consult the android.os.Build.VERSION_CODES javadoc for details. [OldTargetApi]
+        targetSdk = 36
+        ~~~~~~~~~~~~~~
+
+   Explanation for issues of type "OldTargetApi":
+   When your application or sdk runs on a version of Android that is more
+   recent than your targetSdk specifies that it has been tested with, various
+   compatibility modes kick in. This ensures that your application continues
+   to work, but it may look out of place. For example, if the targetSdk is
+   less than 14, your app may get an option button in the UI.
+
+   To fix this issue, set the targetSdk to the highest available value. Then
+   test your app to make sure everything works correctly. You may want to
+   consult the compatibility notes to see what changes apply to each version
+   you are adding support for:
+   https://developer.android.com/reference/android/os/Build.VERSION_CODES.html
+   as well as follow this guide:
+   https://developer.android.com/distribute/best-practices/develop/target-sdk.
+   html
+
+   https://developer.android.com/distribute/best-practices/develop/target-sdk.html
+
+/home/runner/work/photo-to-talk/photo-to-talk/gradle/wrapper/gradle-wrapper.properties:5: Warning: A newer version of Gradle than 9.3.1 is available: 9.9.4 [AndroidGradlePluginVersion]
+distributionUrl=https\://services.gradle.org/distributions/gradle-9.3.1-bin.zip
+                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/gradle/libs.versions.toml:2: Warning: A newer version of com.android.application than 9.1.1 is available: 9.5.3 [AndroidGradlePluginVersion]
+agp = "9.1.1"
+      ~~~~~~~
+
+   Explanation for issues of type "AndroidGradlePluginVersion":
+   This detector looks for usage of the Android Gradle Plugin where the
+   version you are using is not the current stable release. Using older
+   versions is fine, and there are cases where you deliberately want to stick
+   with an older version. However, you may simply not be aware that a more
+   recent version is available, and that is what this lint check helps find.
+
+/home/runner/work/photo-to-talk/photo-to-talk/app/build.gradle.kts:47: Warning: A newer version of androidx.camera:camera-core than 1.4.2 is available: 1.7.0 [GradleDependency]
+    implementation("androidx.camera:camera-core:1.4.2")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/app/build.gradle.kts:48: Warning: A newer version of androidx.camera:camera-camera2 than 1.4.2 is available: 1.7.0 [GradleDependency]
+    implementation("androidx.camera:camera-camera2:1.4.2")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/app/build.gradle.kts:49: Warning: A newer version of androidx.camera:camera-lifecycle than 1.4.2 is available: 1.7.0 [GradleDependency]
+    implementation("androidx.camera:camera-lifecycle:1.4.2")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/app/build.gradle.kts:50: Warning: A newer version of androidx.camera:camera-view than 1.4.2 is available: 1.7.0 [GradleDependency]
+    implementation("androidx.camera:camera-view:1.4.2")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/gradle/libs.versions.toml:3: Warning: A newer version of androidx.core:core-ktx than 1.17.0 is available: 1.20.0 [GradleDependency]
+coreKtx = "1.17.0"
+          ~~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/gradle/libs.versions.toml:7: Warning: A newer version of androidx.appcompat:appcompat than 1.7.1 is available: 1.8.0 [GradleDependency]
+appcompat = "1.7.1"
+            ~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/gradle/libs.versions.toml:8: Warning: A newer version of com.google.android.material:material than 1.10.0 is available: 1.14.0 [GradleDependency]
+material = "1.10.0"
+           ~~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/gradle/libs.versions.toml:9: Warning: A newer version of androidx.activity:activity than 1.8.0 is available: 1.13.1 [GradleDependency]
+activity = "1.8.0"
+           ~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/gradle/libs.versions.toml:10: Warning: A newer version of androidx.constraintlayout:constraintlayout than 2.1.4 is available: 2.2.2 [GradleDependency]
+constraintlayout = "2.1.4"
+                   ~~~~~~~
+
+   Explanation for issues of type "GradleDependency":
+   This detector looks for usages of libraries where the version you are using
+   is not the current stable release. Using older versions is fine, and there
+   are cases where you deliberately want to stick with an older version.
+   However, you may simply not be aware that a more recent version is
+   available, and that is what this lint check helps find.
+
+/home/runner/work/photo-to-talk/photo-to-talk/app/src/main/AndroidManifest.xml:10: Warning: The attribute android:allowBackup is deprecated from Android 12 and higher and may be removed in future versions. Consider adding the attribute android:dataExtractionRules specifying an @xml resource which configures cloud backups and device transfers on Android 12 and higher. [DataExtractionRules]
+    <application tools:targetApi="33" android:allowBackup="false" android:icon="@mipmap/ic_launcher"
+                                                           ~~~~~
+
+   Explanation for issues of type "DataExtractionRules":
+   Before Android 12, the attributes android:allowBackup and
+   android:fullBackupContent were used to configure all forms of backup,
+   including cloud backups, device-to-device transfers and adb backup.
+
+   In Android 12 and higher, these attributes have been deprecated and will
+   only apply to cloud backups. You should instead use the attribute
+   android:dataExtractionRules, specifying an @xml resource that configures
+   which files to back up, for cloud backups and for device-to-device
+   transfers, separately. If your minSdkVersion supports older versions,
+   you'll still want to specify an android:fullBackupContent resource if the
+   default behavior is not right for your app.
+
+   https://developer.android.com/about/versions/12/backup-restore#xml-changes
+   https://goo.gle/DataExtractionRules
+
+/home/runner/work/photo-to-talk/photo-to-talk/app/src/main/res/layout/activity_main.xml:5: Warning: Possible overdraw: Root element paints background #F3F6FB with a theme that also paints a background (inferred theme is @style/Theme.PhotoToTalk) [Overdraw]
+    android:fillViewport="true" android:background="#F3F6FB">
+                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "Overdraw":
+   If you set a background drawable on a root view, then you should use a
+   custom theme where the theme background is null. Otherwise, the theme
+   background will be painted first, only to have your custom background
+   completely cover it; this is called "overdraw".
+
+   NOTE: This detector relies on figuring out which layouts are associated
+   with which activities based on scanning the Java code, and it's currently
+   doing that using an inexact pattern matching algorithm. Therefore, it can
+   incorrectly conclude which activity the layout is associated with and then
+   wrongly complain that a background-theme is hidden.
+
+   If you want your custom background on multiple pages, then you should
+   consider making a custom theme with your custom background and just using
+   that theme instead of a root element background.
+
+   Of course it's possible that your custom drawable is translucent and you
+   want it to be mixed with the background. However, you will get better
+   performance if you pre-mix the background with your drawable and use that
+   resulting image or color as a custom theme background instead.
+
+/home/runner/work/photo-to-talk/photo-to-talk/app/src/main/res/xml/backup_rules.xml:8: Warning: The resource R.xml.backup_rules appears to be unused [UnusedResources]
+<full-backup-content>
+^
+/home/runner/work/photo-to-talk/photo-to-talk/app/src/main/res/values/colors.xml:3: Warning: The resource R.color.black appears to be unused [UnusedResources]
+    <color name="black">#FF000000</color>
+           ~~~~~~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/app/src/main/res/values/colors.xml:4: Warning: The resource R.color.white appears to be unused [UnusedResources]
+    <color name="white">#FFFFFFFF</color>
+           ~~~~~~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/app/src/main/res/xml/data_extraction_rules.xml:6: Warning: The resource R.xml.data_extraction_rules appears to be unused [UnusedResources]
+<data-extraction-rules>
+^
+
+   Explanation for issues of type "UnusedResources":
+   Unused resources make applications larger and slow down builds.
+
+
+   The unused resource check can ignore tests. If you want to include
+   resources that are only referenced from tests, consider packaging them in a
+   test source set instead.
+
+   You can include test sources in the unused resource check by setting the
+   system property lint.unused-resources.include-tests =true, and to exclude
+   them (usually for performance reasons), use
+   lint.unused-resources.exclude-tests =true.
+   ,
+
+   Available options:
+
+   **skip-libraries** (default is true):
+   Whether the unused resource check should skip reporting unused resources in libraries.
+
+   Many libraries will declare resources that are part of the library surface; other modules depending on the library will also reference the resources. To avoid reporting all these resources as unused (in the context of a library), the unused resource check normally skips reporting unused resources in libraries. Instead, run the unused resource check on the consuming app module (along with `checkDependencies=true`).
+
+   However, there are cases where you want to check that all the resources declared in a library are used; in that case, you can disable the skip option.
+
+   To configure this option, use a `lint.xml` file with an <option> like this:
+
+   ```xml
+   <lint>
+       <issue id="UnusedResources">
+           <option name="skip-libraries" value="true" />
+       </issue>
+   </lint>
+   ```
+
+/home/runner/work/photo-to-talk/photo-to-talk/app/build.gradle.kts:47: Warning: Use version catalog instead [UseTomlInstead]
+    implementation("androidx.camera:camera-core:1.4.2")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/app/build.gradle.kts:48: Warning: Use version catalog instead [UseTomlInstead]
+    implementation("androidx.camera:camera-camera2:1.4.2")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/app/build.gradle.kts:49: Warning: Use version catalog instead [UseTomlInstead]
+    implementation("androidx.camera:camera-lifecycle:1.4.2")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/app/build.gradle.kts:50: Warning: Use version catalog instead [UseTomlInstead]
+    implementation("androidx.camera:camera-view:1.4.2")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/app/build.gradle.kts:53: Warning: Use version catalog instead [UseTomlInstead]
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/app/build.gradle.kts:54: Warning: Use version catalog instead [UseTomlInstead]
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/app/build.gradle.kts:55: Warning: Use version catalog instead [UseTomlInstead]
+    implementation("com.google.mlkit:text-recognition-japanese:16.0.1")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/app/build.gradle.kts:56: Warning: Use version catalog instead [UseTomlInstead]
+    implementation("com.google.mlkit:text-recognition-korean:16.0.1")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/photo-to-talk/photo-to-talk/app/build.gradle.kts:57: Warning: Use version catalog instead [UseTomlInstead]
+    implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "UseTomlInstead":
+   If your project is using a libs.versions.toml file, you should place all
+   Gradle dependencies in the TOML file. This lint check looks for version
+   declarations outside of the TOML file and suggests moving them (and in the
+   IDE, provides a quickfix to performing the operation automatically).
+
+0 errors, 27 warnings
