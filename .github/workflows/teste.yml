@@ -41,6 +41,7 @@ jobs:
           profile: pixel_5
           disable-animations: true
           script: |
+            adb shell settings put global hide_error_dialogs 1
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w com.photototalk.app.test/androidx.test.runner.AndroidJUnitRunner > saida/teste.txt 2>&1 || true

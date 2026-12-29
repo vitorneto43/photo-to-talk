@@ -28,6 +28,9 @@ class LanguageTest {
                 scenario.onActivity { it.findViewById<Spinner>(R.id.appLanguageSpinner).setSelection(position) }
                 Thread.sleep(4000)
                 inst.uiAutomation.takeScreenshot()?.let { shot -> File(dir, "$position.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 90, it) } }
+                scenario.onActivity { it.findViewById<Button>(R.id.voiceButton).let { b -> b.requestRectangleOnScreen(android.graphics.Rect(0, 0, b.width, b.height * 2), true) } }
+                Thread.sleep(500)
+                inst.uiAutomation.takeScreenshot()?.let { shot -> File(dir, "${position}b.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 90, it) } }
                 scenario.onActivity {
                     assertEquals(label, it.findViewById<Button>(R.id.captureButton).text.toString())
                     assertEquals(position, it.findViewById<Spinner>(R.id.appLanguageSpinner).selectedItemPosition)
