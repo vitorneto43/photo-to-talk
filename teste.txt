@@ -1,0 +1,8 @@
+
+com.photototalk.app.LanguageTest:.
+
+Time: 53.668
+
+OK (1 test)
+
+
