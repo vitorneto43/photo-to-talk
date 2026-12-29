@@ -11,14 +11,15 @@ import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.view.View
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.Spinner
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -26,6 +27,8 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.core.os.ConfigurationCompat
+import androidx.core.os.LocaleListCompat
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
@@ -46,6 +49,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var status: TextView
     private lateinit var scriptSpinner: Spinner
     private lateinit var languageSpinner: Spinner
+    private lateinit var appLanguageSpinner: Spinner
     private lateinit var db: HistoryDb
     private lateinit var tts: TextToSpeech
     private var ttsReady = false
@@ -58,11 +62,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var working = false
     private var currentPhoto = ""
     private val scripts = arrayOf("Latin", "Chinese", "Japanese", "Korean", "Devanagari")
-    private val languages = arrayOf("Device language", "English", "Português", "Español", "Français", "Deutsch", "Italiano", "中文", "日本語", "한국어", "हिन्दी")
+    private val languages = arrayOf("", "English", "Português", "Español", "Français", "Deutsch", "Italiano", "中文", "日本語", "한국어", "हिन्दी")
     private val languageTags = arrayOf("", "en-US", "pt-BR", "es-ES", "fr-FR", "de-DE", "it-IT", "zh-CN", "ja-JP", "ko-KR", "hi-IN")
 
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) startCamera() else setStatus("Camera permission denied. You can import a photo.")
+        if (ok) startCamera() else setStatus(getString(R.string.camera_denied))
     }
     private val importPhoto = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -71,7 +75,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } }
                     ?: throw IllegalStateException("Unable to open image")
                 recognize(file)
-            } catch (e: Exception) { file.delete(); setStatus("Unable to import image") }
+            } catch (e: Exception) { file.delete(); setStatus(getString(R.string.import_failed)) }
         }
     }
     private val voiceInput = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -90,8 +94,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         status = findViewById(R.id.statusText)
         scriptSpinner = findViewById(R.id.scriptSpinner)
         languageSpinner = findViewById(R.id.languageSpinner)
-        scriptSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, scripts)
-        languageSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, languages)
+        scriptSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, scripts.map { scriptLabel(it) })
+        languageSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf(getString(R.string.voice_same_as_app)) + languages.drop(1))
+        setUpAppLanguage()
         db = HistoryDb(this)
         tts = TextToSpeech(this, this)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -102,21 +107,68 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     if (token == generation && !paused && !stopped) { index++; speakChunk() }
                 }
             }
-            override fun onError(utteranceId: String?) { runOnUiThread { setStatus("Speech engine error") } }
+            override fun onError(utteranceId: String?) { runOnUiThread { setStatus(getString(R.string.speech_error)) } }
         })
         findViewById<Button>(R.id.captureButton).setOnClickListener { takePhoto() }
         findViewById<Button>(R.id.importButton).setOnClickListener { importPhoto.launch("image/*") }
         findViewById<Button>(R.id.playButton).setOnClickListener { if (paused) { paused = false; stopped = false; speakChunk() } else startReading() }
-        findViewById<Button>(R.id.pauseButton).setOnClickListener { if (!stopped) { paused = true; generation++; tts.stop(); setStatus("Paused") } }
-        findViewById<Button>(R.id.stopButton).setOnClickListener { stopReading(); setStatus("Stopped") }
+        findViewById<Button>(R.id.pauseButton).setOnClickListener { if (!stopped) { paused = true; generation++; tts.stop(); setStatus(getString(R.string.paused)) } }
+        findViewById<Button>(R.id.stopButton).setOnClickListener { stopReading(); setStatus(getString(R.string.stopped)) }
         findViewById<Button>(R.id.repeatButton).setOnClickListener { startReading() }
         findViewById<Button>(R.id.previousButton).setOnClickListener { moveChunk(-1) }
         findViewById<Button>(R.id.nextButton).setOnClickListener { moveChunk(1) }
         findViewById<Button>(R.id.historyButton).setOnClickListener { showHistory() }
         findViewById<Button>(R.id.voiceButton).setOnClickListener { listenForCommand() }
+        savedInstanceState?.let { restoreScan(it) }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera()
         else cameraPermission.launch(Manifest.permission.CAMERA)
     }
+
+    /** Idioma em que o app está agora. Quando a pessoa escolheu um na lista, usa o código com país, que as vozes esperam. */
+    private fun appLocale(): Locale {
+        val chosen = languageTags[appLanguagePosition()]
+        return if (chosen.isNotEmpty()) Locale.forLanguageTag(chosen)
+        else ConfigurationCompat.getLocales(resources.configuration)[0] ?: Locale.getDefault()
+    }
+    private fun appLanguagePosition(): Int {
+        val current = AppCompatDelegate.getApplicationLocales()[0] ?: return 0
+        return languageTags.indexOfFirst { it.isNotEmpty() && Locale.forLanguageTag(it).language == current.language }.coerceAtLeast(0)
+    }
+    private fun setUpAppLanguage() {
+        appLanguageSpinner = findViewById(R.id.appLanguageSpinner)
+        // O próprio app guarda o idioma: a lista não pode voltar sozinha para a posição antiga
+        appLanguageSpinner.isSaveEnabled = false
+        appLanguageSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf(getString(R.string.language_device)) + languages.drop(1))
+        appLanguageSpinner.setSelection(appLanguagePosition(), false)
+        appLanguageSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (position == appLanguagePosition()) return
+                if (working) { appLanguageSpinner.setSelection(appLanguagePosition()); setStatus(getString(R.string.wait_photo)); return }
+                stopReading()
+                // Recria a tela já no idioma novo
+                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(languageTags[position]))
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("text", textView.text.toString().take(100_000))
+        outState.putString("photo", currentPhoto)
+    }
+    private fun restoreScan(state: Bundle) {
+        textView.text = state.getString("text").orEmpty()
+        currentPhoto = state.getString("photo").orEmpty()
+        val file = File(currentPhoto)
+        if (currentPhoto.isNotEmpty() && file.exists()) { photo.setImageURI(Uri.fromFile(file)); photo.visibility = View.VISIBLE }
+    }
+    private fun scriptLabel(script: String): String = getString(when (script) {
+        "Chinese" -> R.string.script_chinese
+        "Japanese" -> R.string.script_japanese
+        "Korean" -> R.string.script_korean
+        "Devanagari" -> R.string.script_devanagari
+        else -> R.string.script_latin
+    })
 
     private fun setStatus(message: String) { status.text = message }
     private fun startCamera() {
@@ -128,8 +180,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 capture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
                 provider.unbindAll()
                 provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, cameraPreview, capture)
-                setStatus("Camera ready")
-            } catch (e: Exception) { setStatus("Camera unavailable. Use Import Photo.") }
+                setStatus(getString(R.string.camera_ready))
+            } catch (e: Exception) { setStatus(getString(R.string.camera_unavailable)) }
         }, ContextCompat.getMainExecutor(this))
     }
     private fun newPhotoFile(): File {
@@ -138,13 +190,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
     private fun takePhoto() {
         if (working) return
-        val camera = capture ?: run { setStatus("Camera not ready"); return }
+        val camera = capture ?: run { setStatus(getString(R.string.camera_not_ready)); return }
         val file = newPhotoFile()
         working = true
-        setStatus("Taking photo...")
+        setStatus(getString(R.string.taking_photo))
         camera.takePicture(ImageCapture.OutputFileOptions.Builder(file).build(), ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(output: ImageCapture.OutputFileResults) { working = false; recognize(file) }
-            override fun onError(exception: ImageCaptureException) { working = false; file.delete(); setStatus("Unable to take photo") }
+            override fun onError(exception: ImageCaptureException) { working = false; file.delete(); setStatus(getString(R.string.photo_failed)) }
         })
     }
     private fun createRecognizer(script: String): TextRecognizer = when (script) {
@@ -160,7 +212,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         stopReading()
         val script = scripts[scriptSpinner.selectedItemPosition]
         val recognizer = createRecognizer(script)
-        setStatus("Recognizing ($script)...")
+        setStatus(getString(R.string.recognizing, scriptLabel(script)))
         try {
             val input = InputImage.fromFilePath(this, Uri.fromFile(file))
             recognizer.process(input)
@@ -168,7 +220,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     val found = result.text.trim()
                     if (found.isBlank()) {
                         file.delete()
-                        setStatus("No text found. Try again or choose another script.")
+                        setStatus(getString(R.string.no_text))
                     } else {
                         try {
                             db.add(found, file.absolutePath, script)
@@ -177,26 +229,26 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                             photo.setImageURI(null)
                             photo.setImageURI(Uri.fromFile(file))
                             photo.visibility = View.VISIBLE
-                            setStatus("Saved to history • $script")
+                            setStatus(getString(R.string.saved_to_history, scriptLabel(script)))
                             startReading()
-                        } catch (e: Exception) { file.delete(); setStatus("Unable to save scan") }
+                        } catch (e: Exception) { file.delete(); setStatus(getString(R.string.save_failed)) }
                     }
                 }
-                .addOnFailureListener { file.delete(); setStatus("Text recognition failed") }
+                .addOnFailureListener { file.delete(); setStatus(getString(R.string.recognition_failed)) }
                 .addOnCompleteListener { recognizer.close(); working = false }
-        } catch (e: Exception) { recognizer.close(); file.delete(); working = false; setStatus("Invalid image") }
+        } catch (e: Exception) { recognizer.close(); file.delete(); working = false; setStatus(getString(R.string.invalid_image)) }
     }
     private fun stopReading() { generation++; tts.stop(); stopped = true; paused = false; index = 0 }
     private fun startReading() {
         val content = textView.text.toString().trim()
-        if (content.isBlank()) { setStatus("Take or import a photo first"); return }
-        if (!ttsReady) { setStatus("Speech engine not ready or language unavailable"); return }
+        if (content.isBlank()) { setStatus(getString(R.string.no_photo_yet)); return }
+        if (!ttsReady) { setStatus(getString(R.string.speech_not_ready)); return }
         stopReading()
         val tag = languageTags[languageSpinner.selectedItemPosition]
-        val locale = if (tag.isEmpty()) Locale.getDefault() else Locale.forLanguageTag(tag)
+        val locale = if (tag.isEmpty()) appLocale() else Locale.forLanguageTag(tag)
         val languageResult = tts.setLanguage(locale)
         if (languageResult == TextToSpeech.LANG_NOT_SUPPORTED || languageResult == TextToSpeech.LANG_MISSING_DATA) {
-            setStatus("Voice unavailable for ${locale.displayLanguage}. Install a voice in Android settings.")
+            setStatus(getString(R.string.voice_unavailable, locale.getDisplayLanguage(appLocale())))
             return
         }
         readingChunks = content.split(Regex("(?<=[.!?。！？])\\s+|\\n+"))
@@ -205,10 +257,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
     private fun speakChunk() {
         if (stopped || paused || !ttsReady) return
-        if (index >= readingChunks.size) { stopped = true; setStatus("Reading complete"); return }
-        setStatus("Reading ${index + 1} / ${readingChunks.size}")
+        if (index >= readingChunks.size) { stopped = true; setStatus(getString(R.string.reading_complete)); return }
+        setStatus(getString(R.string.reading_progress, index + 1, readingChunks.size))
         val result = tts.speak(readingChunks[index], TextToSpeech.QUEUE_FLUSH, null, "${generation}_$index")
-        if (result == TextToSpeech.ERROR) { stopped = true; setStatus("Unable to start speech") }
+        if (result == TextToSpeech.ERROR) { stopped = true; setStatus(getString(R.string.speech_failed)) }
     }
     private fun moveChunk(offset: Int) {
         if (readingChunks.isEmpty()) { startReading(); return }
@@ -218,12 +270,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
     private fun showHistory() {
         val items = db.all()
-        if (items.isEmpty()) { setStatus("History is empty"); return }
+        if (items.isEmpty()) { setStatus(getString(R.string.history_empty)); return }
         val labels = items.map {
-            val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it.createdAt))
-            "$date • ${it.script}\n${it.text.replace('\n', ' ').take(75)}"
+            val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, appLocale()).format(Date(it.createdAt))
+            "$date • ${scriptLabel(it.script)}\n${it.text.replace('\n', ' ').take(75)}"
         }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Saved scans").setItems(labels) { _, which ->
+        AlertDialog.Builder(this).setTitle(R.string.saved_scans).setItems(labels) { _, which ->
             val item = items[which]
             stopReading()
             textView.text = item.text
@@ -232,48 +284,47 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val file = File(item.photoPath)
             photo.visibility = if (file.exists()) View.VISIBLE else View.GONE
             if (file.exists()) { photo.setImageURI(null); photo.setImageURI(Uri.fromFile(file)) }
-            setStatus("Loaded from history")
-            AlertDialog.Builder(this).setMessage("Open scan or delete it?")
-                .setPositiveButton("Read") { _, _ -> startReading() }
-                .setNegativeButton("Keep") { _, _ -> }
-                .setNeutralButton("Delete") { _, _ -> confirmDelete(item) }.show()
-        }.setNegativeButton("Close", null).show()
+            setStatus(getString(R.string.loaded_from_history))
+            AlertDialog.Builder(this).setMessage(R.string.open_or_delete)
+                .setPositiveButton(R.string.read) { _, _ -> startReading() }
+                .setNegativeButton(R.string.keep) { _, _ -> }
+                .setNeutralButton(R.string.delete) { _, _ -> confirmDelete(item) }.show()
+        }.setNegativeButton(R.string.close, null).show()
     }
     private fun confirmDelete(item: SavedScan) {
-        AlertDialog.Builder(this).setTitle("Delete scan?").setMessage("This removes the saved text and photo from this device.")
-            .setPositiveButton("Delete") { _, _ ->
+        AlertDialog.Builder(this).setTitle(R.string.delete_title).setMessage(R.string.delete_message)
+            .setPositiveButton(R.string.delete) { _, _ ->
                 db.delete(item.id)
                 File(item.photoPath).delete()
                 if (currentPhoto == item.photoPath) { stopReading(); textView.text = ""; photo.visibility = View.GONE; currentPhoto = "" }
-                setStatus("Scan deleted")
-            }.setNegativeButton("Cancel", null).show()
+                setStatus(getString(R.string.scan_deleted))
+            }.setNegativeButton(R.string.cancel, null).show()
     }
     private fun listenForCommand() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Say: capture, play, pause, stop, repeat, next, previous, history")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, appLocale().toLanguageTag())
+            putExtra(RecognizerIntent.EXTRA_PROMPT, getString(R.string.voice_prompt))
         }
         try { voiceInput.launch(intent) }
-        catch (e: ActivityNotFoundException) { setStatus("Speech recognition service not installed") }
+        catch (e: ActivityNotFoundException) { setStatus(getString(R.string.no_speech_service)) }
     }
     private fun handleVoice(raw: String) {
-        val command = raw.lowercase(Locale.ROOT).trim()
-        when {
-            listOf("capture", "photo", "take photo", "fotografar", "tirar foto", "foto", "capturar", "拍照", "写真", "사진", "फोटो").any { command.contains(it) } -> takePhoto()
-            listOf("pause", "pausar", "pausa", "pausa", "暂停", "一時停止", "일시정지", "रुको").any { command.contains(it) } -> { if (!stopped) { paused = true; generation++; tts.stop(); setStatus("Paused") } }
-            listOf("stop", "parar", "detener", "arrêter", "停止", "중지", "बंद").any { command.contains(it) } -> { stopReading(); setStatus("Stopped") }
-            listOf("repeat", "repetir", "repetir", "répéter", "重复", "繰り返し", "반복", "दोहराओ").any { command.contains(it) } -> startReading()
-            listOf("next", "próximo", "siguiente", "suivant", "下一个", "次", "다음", "अगला").any { command.contains(it) } -> moveChunk(1)
-            listOf("previous", "anterior", "atrás", "précédent", "上一个", "前", "이전", "पिछला").any { command.contains(it) } -> moveChunk(-1)
-            listOf("history", "histórico", "historial", "historique", "历史", "履歴", "기록", "इतिहास").any { command.contains(it) } -> showHistory()
-            listOf("play", "read", "continue", "ler", "continuar", "leer", "lire", "播放", "読む", "읽어", "पढ़ो").any { command.contains(it) } -> { if (paused) { paused = false; stopped = false; speakChunk() } else startReading() }
-            else -> setStatus("Command not recognized: $raw")
+        when (commandFor(raw)) {
+            VoiceCommand.CAPTURE -> takePhoto()
+            VoiceCommand.PAUSE -> { if (!stopped) { paused = true; generation++; tts.stop(); setStatus(getString(R.string.paused)) } }
+            VoiceCommand.STOP -> { stopReading(); setStatus(getString(R.string.stopped)) }
+            VoiceCommand.REPEAT -> startReading()
+            VoiceCommand.NEXT -> moveChunk(1)
+            VoiceCommand.PREVIOUS -> moveChunk(-1)
+            VoiceCommand.HISTORY -> showHistory()
+            VoiceCommand.PLAY -> { if (paused) { paused = false; stopped = false; speakChunk() } else startReading() }
+            null -> setStatus(getString(R.string.command_unknown, raw))
         }
     }
     override fun onInit(code: Int) {
         ttsReady = code == TextToSpeech.SUCCESS
-        if (!ttsReady) setStatus("Text-to-speech unavailable")
+        if (!ttsReady) setStatus(getString(R.string.tts_unavailable))
     }
     override fun onStop() { stopReading(); super.onStop() }
     override fun onDestroy() { stopReading(); tts.shutdown(); db.close(); super.onDestroy() }

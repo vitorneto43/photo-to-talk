@@ -1,0 +1,55 @@
+# Compila o app e testa a troca de idioma num celular virtual. Não assina nada e não usa nenhuma chave.
+name: teste
+on:
+  push:
+    branches: [idiomas]
+permissions:
+  contents: write
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 34]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - name: Compilar
+        run: |
+          mkdir -p saida
+          set -o pipefail
+          bash gradlew --no-daemon testDebugUnitTest lintRelease bundleRelease assembleDebug assembleDebugAndroidTest 2>&1 | tee saida/compilar.txt | tail -60
+      - name: Conferir o AAB
+        run: |
+          ls -la app/build/outputs/bundle/release | tee saida/aab.txt
+          unzip -p app/build/outputs/bundle/release/app-release.aab BundleConfig.pb | strings >> saida/aab.txt
+          cp app/build/reports/lint-results-release.txt saida/ || true
+      - name: Ligar a aceleração
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Testar no celular virtual
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: |
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w com.photototalk.app.test/androidx.test.runner.AndroidJUnitRunner > saida/teste.txt 2>&1 || true
+            adb logcat -d -s AndroidRuntime:E > saida/logcat.txt || true
+            adb pull /sdcard/Android/data/com.photototalk.app/files/telas saida/ || true
+      - name: Guardar o resultado
+        if: always()
+        run: |
+          mkdir -p /tmp/r && cp -r saida/. /tmp/r/ && cd /tmp/r && git init -q -b resultado-${{ matrix.api }}
+          git config user.name teste && git config user.email teste@users.noreply.github.com
+          git add -A && git commit -qm "Resultado do teste"
+          git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} resultado-${{ matrix.api }}
